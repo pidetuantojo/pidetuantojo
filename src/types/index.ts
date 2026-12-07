@@ -204,6 +204,8 @@ export interface Restaurant {
   planFeatures?: string[];
   // Programa de fidelidad ("cada N pedidos, un premio"). Requiere features.promotions_advanced
   loyalty?: LoyaltyConfig;
+  // Apertura y cierre de caja (opcional: si está apagada no aparece en ningún lado)
+  cashRegister?: CashRegisterConfig;
   adminUserId: string;
   isActive: boolean;
   createdAt: string;
@@ -365,6 +367,8 @@ export interface OrderPayment {
   received?: number;
   paidAt: string;
   paidBy?: string;
+  // Turno de caja abierto cuando se registró el cobro (solo con la caja activada)
+  cashSessionId?: string;
 }
 
 /** Un cambio de estado del pedido (línea de tiempo). Sin `by` = lo hizo el sistema o el cliente desde la carta. */
@@ -703,5 +707,80 @@ export interface Customer {
   // Último canje de fidelidad: los sellos se cuentan desde aquí
   loyaltyRedeemedAt?: string;
   loyaltyRedemptions?: number;
+  updatedAt: string;
+}
+
+// ===== CAJA (apertura y cierre) =====
+// Plan y reglas de negocio: docs/caja.md
+
+/** restaurant.cashRegister — si `isActive` es false la caja no aparece en ningún lado. */
+export interface CashRegisterConfig {
+  isActive: boolean;
+  // Base sugerida al abrir (lo que normalmente queda en la caja para dar cambio)
+  defaultOpeningCash?: number;
+  // Cierre a ciegas: quien cierra cuenta sin ver el efectivo esperado (solo lo ve quien configura la caja)
+  blindClose?: boolean;
+}
+
+export interface CashActor {
+  uid: string;
+  name?: string;
+}
+
+/** Entrada o salida de efectivo que no es una venta (sencillo, pago a proveedor, retiro...). */
+export interface CashMovement {
+  id: string;
+  type: 'in' | 'out';
+  amount: number;
+  reason: string;
+  at: string;
+  by: CashActor;
+}
+
+/** Lo que entró por un método de pago durante el turno. */
+export interface CashMethodTotal {
+  method: string;
+  methodType?: PaymentMethodType;
+  amount: number;
+  count: number;
+}
+
+/** Foto del turno al cerrar: si después anulan un pago, el cierre sigue mostrando lo que se contó. */
+export interface CashSessionSummary {
+  byMethod: CashMethodTotal[];
+  salesTotal: number;
+  paymentsCount: number;
+  ordersCount: number;
+  cashSales: number;
+  cashIn: number;
+  cashOut: number;
+  expectedCash: number;
+}
+
+/** restaurants/{restaurantId}/cashSessions/{sessionId} — un turno de caja. Cerrado no se edita. */
+export interface CashSession {
+  id: string;
+  restaurantId: string;
+  status: 'open' | 'closed';
+  openedAt: string;
+  openedBy: CashActor;
+  openingCash: number;
+  openingNote?: string;
+  movements: CashMovement[];
+  closedAt?: string;
+  closedBy?: CashActor;
+  // Efectivo contado al cerrar y diferencia contra lo esperado (positiva = sobra)
+  countedCash?: number;
+  difference?: number;
+  closingNote?: string;
+  // Conteo por billetes y monedas (si lo usaron): { "50000": 3, ... }
+  denominations?: Record<string, number>;
+  summary?: CashSessionSummary;
+  updatedAt: string;
+}
+
+/** restaurants/{restaurantId}/cashRegister/state — candado: solo un turno abierto a la vez. */
+export interface CashRegisterState {
+  openSessionId: string | null;
   updatedAt: string;
 }

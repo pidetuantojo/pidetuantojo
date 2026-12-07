@@ -120,7 +120,8 @@ service cloud.firestore {
           'deliveryMode',
           'paymentMethods',
           'deliveryMethods',
-          'loyalty'
+          'loyalty',
+          'cashRegister'
         ])
         && guard(restaurantId, ['name', 'tagline', 'description', 'phone', 'categoryIds'], ['settings.update_info'])
         && guard(restaurantId, ['logo', 'bannerImage', 'theme', 'menuLayout'], ['settings.update_branding'])
@@ -130,7 +131,8 @@ service cloud.firestore {
         && guard(restaurantId, ['deliveryMode'], ['settings.update_delivery_mode'])
         && guard(restaurantId, ['paymentMethods'], ['payment_methods.manage'])
         && guard(restaurantId, ['deliveryMethods'], ['delivery_methods.manage'])
-        && guard(restaurantId, ['loyalty'], ['promotions.manage']);
+        && guard(restaurantId, ['loyalty'], ['promotions.manage'])
+        && guard(restaurantId, ['cashRegister'], ['cash_register.manage']);
     }
 
     match /restaurants/{restaurantId} {
@@ -256,6 +258,30 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ─── Caja (apertura y cierre) ────────────────────────────────────────────
+      // Ver docs/caja.md. Un turno cerrado no se edita ni se borra (es el arqueo).
+
+      match /cashSessions/{sessionId} {
+        allow read: if hasPerm(restaurantId, 'cash_register.view');
+        allow create: if hasPerm(restaurantId, 'cash_register.operate')
+          && request.resource.data.restaurantId == restaurantId
+          && request.resource.data.status == 'open'
+          && request.resource.data.openedBy.uid == request.auth.uid;
+        // Solo mientras está abierto: entradas/salidas y el cierre (firmado por quien cierra)
+        allow update: if hasPerm(restaurantId, 'cash_register.operate')
+          && resource.data.status == 'open'
+          && !changedKeys().hasAny(['restaurantId', 'openedAt', 'openedBy', 'openingCash'])
+          && (request.resource.data.status == 'open'
+              || (request.resource.data.status == 'closed' && request.resource.data.closedBy.uid == request.auth.uid));
+        allow delete: if false;
+      }
+
+      // Candado del turno abierto: cualquiera del equipo lo lee (el cobro pregunta si hay caja abierta)
+      match /cashRegister/{docId} {
+        allow read: if isMember(restaurantId);
+        allow write: if hasPerm(restaurantId, 'cash_register.operate');
+      }
+
       // ─── Settings (waTemplates, etc.) ────────────────────────────────────────
 
       match /settings/{settingId} {
@@ -289,7 +315,7 @@ service cloud.firestore {
         // la carta con /api/orders y el panel con /api/orders/manual. Desde el navegador, nunca.
         allow create: if false;
         // Contabilidad y la estación de impresión también leen pedidos
-        allow read: if hasAnyPerm(restaurantId, ['orders.view', 'accounting.view', 'print_station.run']);
+        allow read: if hasAnyPerm(restaurantId, ['orders.view', 'accounting.view', 'print_station.run', 'cash_register.view']);
         allow update: if isSuperAdmin() || orderUpdateAllowed();
         // Nadie elimina pedidos — solo se cambia el estado
         allow delete: if isSuperAdmin();

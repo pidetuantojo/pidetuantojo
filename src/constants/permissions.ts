@@ -98,6 +98,14 @@ export const PERMISSION_MODULES = [
     ],
   },
   {
+    id: 'cash_register', label: 'Caja', kind: 'user', route: '/dashboard/caja',
+    permissions: [
+      { key: 'cash_register.view', label: 'Ver la caja', description: 'Estado del turno e historial de cierres' },
+      { key: 'cash_register.operate', label: 'Abrir y cerrar caja', description: 'Incluye entradas y salidas de efectivo', requires: ['cash_register.view'] },
+      { key: 'cash_register.manage', label: 'Configurar la caja', description: 'Activarla, base sugerida y cierre a ciegas. Siempre ve el efectivo esperado', requires: ['cash_register.view'] },
+    ],
+  },
+  {
     id: 'payment_methods', label: 'Métodos de pago', kind: 'user', route: '/dashboard/pagos',
     permissions: [
       { key: 'payment_methods.view', label: 'Ver métodos de pago' },
@@ -194,6 +202,7 @@ export const PERMISSION_TEMPLATES: readonly { id: string; label: string; descrip
       'dashboard.view', 'orders.view', 'orders.create', 'orders.edit', 'orders.change_status',
       'orders.set_delivery_fee', 'orders.mark_paid', 'orders.manage_notes', 'orders.assign_driver',
       'orders.print', 'print_station.run', 'accounting.view', 'products.toggle_availability',
+      'cash_register.view', 'cash_register.operate',
     ],
   },
   {

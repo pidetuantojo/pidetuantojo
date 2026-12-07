@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth';
 import { useRestaurant } from '@/features/restaurants/hooks/useRestaurants';
 import { useConfirmStore } from '@/store/confirm.store';
 import { useUpdateRestaurant } from '@/features/restaurants/hooks/useRestaurantMutations';
+import { CashRegisterCard } from '@/features/cash-register/components/CashRegisterCard';
 import type { PaymentMethodConfig, PaymentMethodType } from '@/types';
 
 import {
@@ -290,6 +291,9 @@ export function PaymentMethodsManager() {
         )}
       </div>
       )}
+
+      {/* Apertura y cierre de caja (opcional; solo quien configura la caja) */}
+      <CashRegisterCard />
 
       {/* Modal cuenta */}
       {form && formDef && (

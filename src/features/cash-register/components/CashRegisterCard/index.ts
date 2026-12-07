@@ -1,0 +1,1 @@
+export { CashRegisterCard } from './CashRegisterCard';
