@@ -25,6 +25,7 @@ export const ROUTES = {
     categorias: '/dashboard/categorias',
     adicionales: '/dashboard/adicionales',
     contabilidad: '/dashboard/contabilidad',
+    caja: '/dashboard/caja',
     promociones: '/dashboard/promociones',
     pagos: '/dashboard/pagos',
     zonas: '/dashboard/domicilios/zonas',

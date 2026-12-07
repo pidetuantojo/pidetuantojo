@@ -27,6 +27,8 @@ export const QUERY_KEYS = {
 
   promotions: (restaurantId: string) => ['promotions', restaurantId] as const,
 
+  cashSessions: (restaurantId: string) => ['cash-sessions', restaurantId] as const,
+
   leads: ['leads'] as const,
 
   plans: ['plans'] as const,

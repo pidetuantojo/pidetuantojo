@@ -244,6 +244,7 @@ export const ROUTE_PERMISSIONS: readonly { path: string; permission: Permission;
   { path: '/dashboard/adicionales', permission: 'addons.view' },
   { path: '/dashboard/promociones', permission: 'promotions.view' },
   { path: '/dashboard/contabilidad', permission: 'accounting.view' },
+  { path: '/dashboard/caja', permission: 'cash_register.view' },
   { path: '/dashboard/pagos', permission: 'payment_methods.view' },
   { path: '/dashboard/entrega', permission: 'delivery_methods.view' },
   { path: '/dashboard/domicilios/domiciliarios', permission: 'drivers.view' },

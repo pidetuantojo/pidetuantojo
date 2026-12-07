@@ -1,10 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Check, Minus, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { Check, Lock, Minus, Plus } from 'lucide-react';
 
 import { formatCurrency } from '@/lib/utils';
+import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/features/auth';
+import { useCashGate } from '@/features/cash-register/hooks/useCashGate';
 import { PaymentMethodPicker } from '@/features/payment-methods/components/PaymentMethodPicker';
 import { getActivePaymentMethods, getPaymentLabel } from '@/features/payment-methods/helpers/payment-methods.helpers';
 import type { Order, OrderPayment, PaymentMethodConfig } from '@/types';
@@ -24,7 +27,9 @@ interface PaymentDialogProps {
   onPaymentRegistered?: () => void;
 }
 
-function buildPayment(method: PaymentMethodConfig, amount: number, extra: Partial<OrderPayment>, userId?: string): OrderPayment {
+function buildPayment(
+  method: PaymentMethodConfig, amount: number, extra: Partial<OrderPayment>, userId?: string, cashSessionId?: string,
+): OrderPayment {
   return {
     id: createPaymentId(),
     amount,
@@ -34,6 +39,7 @@ function buildPayment(method: PaymentMethodConfig, amount: number, extra: Partia
     ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== '')),
     paidAt: new Date().toISOString(),
     ...(userId ? { paidBy: userId } : {}),
+    ...(cashSessionId ? { cashSessionId } : {}),
   };
 }
 
@@ -54,6 +60,8 @@ interface SplitRow {
 
 export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initialMode, onClose, onPaymentRegistered }: PaymentDialogProps) {
   const { user } = useAuth();
+  // Con apertura/cierre de caja activada: el cobro se liga al turno abierto (y sin turno no se cobra)
+  const cash = useCashGate(restaurantId);
   const methods = getActivePaymentMethods(paymentMethods);
   const remaining = remainingAmount(order);
   const [mode, setMode] = useState(initialMode);
@@ -83,6 +91,7 @@ export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initi
   const splitSum = useMemo(() => rows.reduce((s, r) => s + toInt(r.amount), 0), [rows]);
 
   async function register(payments: OrderPayment[]) {
+    if (cash.blocked || cash.isLoading) return false;
     setSaving(true);
     setError('');
     try {
@@ -99,7 +108,7 @@ export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initi
 
   async function handlePay() {
     if (!method || payValue <= 0) return;
-    const ok = await register([buildPayment(method, payValue, isCash && received ? { received: toInt(received) } : {}, user?.uid)]);
+    const ok = await register([buildPayment(method, payValue, isCash && received ? { received: toInt(received) } : {}, user?.uid, cash.sessionId)]);
     if (ok) onClose();
   }
 
@@ -108,7 +117,7 @@ export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initi
     const m = methods.find((x) => x.id === row.methodId);
     const value = toInt(row.amount);
     if (!m || value <= 0) return;
-    const ok = await register([buildPayment(m, value, { label: `Persona ${index + 1}` }, user?.uid)]);
+    const ok = await register([buildPayment(m, value, { label: `Persona ${index + 1}` }, user?.uid, cash.sessionId)]);
     if (ok) setRows((prev) => prev.map((r, i) => (i === index ? { ...r, paid: true } : r)));
   }
 
@@ -123,7 +132,7 @@ export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initi
         mode === 'pay' ? (
           <>
             <DialogButton tone="ghost" onClick={onClose}>Cancelar</DialogButton>
-            <DialogButton tone="success" onClick={handlePay} disabled={saving || !method || payValue <= 0}>
+            <DialogButton tone="success" onClick={handlePay} disabled={saving || cash.blocked || cash.isLoading || !method || payValue <= 0}>
               {saving ? 'Guardando...' : `Cobrar ${formatCurrency(payValue)}`}
             </DialogButton>
           </>
@@ -146,6 +155,14 @@ export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initi
           </button>
         ))}
       </div>
+
+      {cash.blocked && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-2.5">
+          <Lock className="h-4 w-4 flex-shrink-0 text-[#FF6A1A]" />
+          <p className="flex-1 text-xs text-[var(--t-text-2)]">La caja está cerrada. Ábrela para registrar cobros.</p>
+          <Link href={ROUTES.dashboard.caja} className="rounded-lg bg-[#FF6A1A] px-3 py-1.5 text-xs font-bold text-white">Abrir caja</Link>
+        </div>
+      )}
 
       {methods.length === 0 && (
         <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">No hay métodos de pago activos en la configuración.</p>
@@ -214,7 +231,7 @@ export function PaymentDialog({ order, restaurantId, paymentMethods, mode: initi
                       <option key={m.id} value={m.id}>{getPaymentLabel(m)}{m.account ? ` · ${m.account}` : ''}</option>
                     ))}
                   </select>
-                  <DialogButton tone="success" className="w-full" onClick={() => handlePayRow(i)} disabled={saving || toInt(row.amount) <= 0}>
+                  <DialogButton tone="success" className="w-full" onClick={() => handlePayRow(i)} disabled={saving || cash.blocked || cash.isLoading || toInt(row.amount) <= 0}>
                     Cobrar {formatCurrency(toInt(row.amount))}
                   </DialogButton>
                 </>

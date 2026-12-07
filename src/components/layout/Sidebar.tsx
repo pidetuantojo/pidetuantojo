@@ -10,6 +10,7 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { useRestaurant } from '@/features/restaurants/hooks/useRestaurants';
 import { ROUTES } from '@/constants/routes';
 import { canAccessPath, isEmployeeRole } from '@/lib/permissions/permissions';
+import { isCashRegisterEnabled } from '@/features/cash-register/helpers/cash-register.helpers';
 
 const sg = "var(--font-sans, sans-serif)";
 const sm = "var(--font-mono, monospace)";
@@ -63,6 +64,7 @@ const RESTAURANT_NAV: NavItem[] = [
   {
     type: 'group', id: 'finanzas', label: 'Finanzas', icon: IcoContabilidad,
     children: [
+      { href: ROUTES.dashboard.caja, label: 'Caja', icon: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20M12 13v2"/></svg> },
       { href: ROUTES.dashboard.contabilidad, label: 'Contabilidad', icon: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> },
       { href: ROUTES.dashboard.pagos, label: 'Métodos de pago', icon: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg> },
     ],
@@ -110,10 +112,11 @@ const ALL_NAV_HREFS = RESTAURANT_NAV.flatMap((item) =>
  * Deja solo los links cuya ruta el usuario puede abrir (según ROUTE_PERMISSIONS);
  * los grupos que quedan sin hijos no se muestran.
  */
-function filterNavByPermissions(items: NavItem[], permissions: readonly string[]): NavItem[] {
+function filterNavByPermissions(items: NavItem[], permissions: readonly string[], hidden: ReadonlySet<string>): NavItem[] {
+  const visible = (href: string) => !hidden.has(href) && canAccessPath(permissions, href);
   return items.flatMap((item): NavItem[] => {
-    if (item.type === 'link') return canAccessPath(permissions, item.href) ? [item] : [];
-    const children = item.children.filter((c) => canAccessPath(permissions, c.href));
+    if (item.type === 'link') return visible(item.href) ? [item] : [];
+    const children = item.children.filter((c) => visible(c.href));
     return children.length ? [{ ...item, children }] : [];
   });
 }
@@ -133,10 +136,12 @@ export function Sidebar({ open = false, onClose, collapsed = false, onToggleColl
   const pathname = usePathname();
   const isSuperAdmin = user?.role === 'super_admin';
   const isEmployee = isEmployeeRole(user?.role);
-  // Un solo menú para admin y empleados: se muestra solo lo que sus permisos permiten
-  const navItems: NavItem[] = isSuperAdmin ? SUPER_ADMIN_LINKS : filterNavByPermissions(RESTAURANT_NAV, permissions);
-
   const { data: restaurant } = useRestaurant(!isSuperAdmin ? user?.restaurantId : undefined);
+  // Módulos opcionales que el restaurante apagó: no aparecen en el menú
+  const hiddenHrefs = new Set<string>(isCashRegisterEnabled(restaurant) ? [] : [ROUTES.dashboard.caja]);
+  // Un solo menú para admin y empleados: se muestra solo lo que sus permisos permiten
+  const navItems: NavItem[] = isSuperAdmin ? SUPER_ADMIN_LINKS : filterNavByPermissions(RESTAURANT_NAV, permissions, hiddenHrefs);
+
   const initial = (user?.displayName ?? user?.email ?? '?')[0].toUpperCase();
   const restaurantInitial = (restaurant?.name ?? '?')[0].toUpperCase();
 

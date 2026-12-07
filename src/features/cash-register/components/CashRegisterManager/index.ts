@@ -1,0 +1,1 @@
+export { CashRegisterManager } from './CashRegisterManager';

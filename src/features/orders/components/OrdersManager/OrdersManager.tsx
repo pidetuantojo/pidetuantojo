@@ -31,6 +31,7 @@ import { useOrders } from '../../hooks/useOrders';
 import { useWaDisconnectAlert } from '../../hooks/useWaDisconnectAlert';
 import { ROUTES } from '@/constants/routes';
 import { PwaControls } from '@/features/pwa/components/PwaControls';
+import { CashRegisterStatusChip } from '@/features/cash-register/components/CashRegisterStatusChip';
 import { ordersService } from '../../services/orders.service';
 import { useToastStore } from '@/store/toast.store';
 import { getBoardColumn, getOccupiedTables, isOrderFinished, type BoardColumnKey } from '../../helpers/board.helpers';
@@ -459,7 +460,9 @@ export function OrdersManager() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Solo si el restaurante usa apertura/cierre de caja */}
+          <CashRegisterStatusChip restaurantId={restaurantId} />
           {can('orders.create') && (
             <button
               onClick={() => setManualType('recoger')}

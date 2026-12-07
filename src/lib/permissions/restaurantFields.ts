@@ -18,6 +18,7 @@ export const RESTAURANT_FIELD_GROUPS = {
   'payment_methods.manage': ['paymentMethods'],
   'delivery_methods.manage': ['deliveryMethods'],
   'promotions.manage': ['loyalty'],
+  'cash_register.manage': ['cashRegister'],
 } as const satisfies Partial<Record<Permission, readonly RestaurantField[]>>;
 
 /**

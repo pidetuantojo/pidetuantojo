@@ -12,6 +12,7 @@ import { toWhatsAppNumber } from '@/lib/customers/phone';
 import { toStatusActor } from '@/lib/orders/statusHistory';
 import { statusTemplateId } from '@/lib/whatsapp/templates.core';
 import { useAuth } from '@/features/auth';
+import { useCashGate } from '@/features/cash-register/hooks/useCashGate';
 import { formatScheduledDate } from '@/features/menu/helpers/schedule.helpers';
 import { PrintOrderButton } from '@/features/printers/components/PrintOrderButton';
 import type { Domiciliario, Mesa, Order, OrderStatus, PaymentMethodConfig } from '@/types';
@@ -99,6 +100,7 @@ function DrawerContent({
   const companiesEnabled = can('features.delivery_companies');
   const { updateStatus, isPending: statusPending, error: statusError, waError, clearWaError, notifyPaid } = useUpdateOrderStatus(restaurantId);
   const { autoNotify } = useWaConfig(restaurantId);
+  const { enabled: cashEnabled } = useCashGate(restaurantId);
 
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [confirm, setConfirm] = useState<'cancel' | 'release' | null>(null);
@@ -163,6 +165,11 @@ function DrawerContent({
   }
 
   async function handleMarkPaid(markAsPaid: boolean) {
+    // Con caja: "pagado" se registra como cobro (para que entre al cuadre del turno)
+    if (markAsPaid && cashEnabled) {
+      setDialog({ type: 'pay' });
+      return;
+    }
     await run(async () => {
       await ordersService.updateIsPaid(restaurantId, order.id, markAsPaid);
       if (markAsPaid && autoNotify && !isMesa && order.customerPhone) {
